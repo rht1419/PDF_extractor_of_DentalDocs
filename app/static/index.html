@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Automation Backend</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f0f13;
+            --surface: #1a1a24;
+            --surface-hover: #24243a;
+            --text-color: #e8e8f0;
+            --text-muted: #8888aa;
+            --accent: #6c5ce7;
+            --accent-glow: rgba(108, 92, 231, 0.3);
+            --success: #00d68f;
+            --error: #ff4757;
+            --console-bg: #0a0a10;
+            --console-text: #00ff88;
+            --border-color: #2a2a3e;
+            --radius: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #left-panel {
+            width: 42%;
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            border-right: 1px solid var(--border-color);
+            background: linear-gradient(180deg, var(--surface) 0%, var(--bg-color) 100%);
+        }
+
+        #right-panel {
+            width: 58%;
+            padding: 28px;
+            background-color: var(--console-bg);
+            display: flex;
+            flex-direction: column;
+        }
+
+        h2 {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        /* --- Dropdown --- */
+        .dropdown-container {
+            position: relative;
+        }
+
+        #doc-type-select {
+            width: 100%;
+            padding: 14px 18px;
+            background: var(--surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-color);
+            font-family: 'Inter', sans-serif;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238888aa' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 5.5l6.5 6.5 6.5-6.5'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 16px center;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        #doc-type-select:hover {
+            border-color: var(--accent);
+        }
+
+        #doc-type-select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        #doc-type-select option {
+            background: var(--surface);
+            color: var(--text-color);
+            padding: 10px;
+        }
+
+        /* --- Upload Area --- */
+        #upload-area {
+            border: 2px dashed var(--border-color);
+            padding: 44px 20px;
+            text-align: center;
+            border-radius: var(--radius);
+            transition: all 0.25s;
+            cursor: pointer;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        #upload-area:hover {
+            border-color: var(--accent);
+            background: rgba(108, 92, 231, 0.04);
+        }
+
+        #upload-area.dragover {
+            border-color: var(--accent);
+            background: rgba(108, 92, 231, 0.08);
+        }
+
+        #upload-area .icon {
+            font-size: 40px;
+            opacity: 0.5;
+            margin-bottom: 6px;
+        }
+
+        #upload-area p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        #file-info {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent);
+            min-height: 20px;
+        }
+
+        /* --- Process Button --- */
+        #process-btn {
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+            color: white;
+            border: none;
+            padding: 16px;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            border-radius: var(--radius);
+            transition: all 0.25s;
+            letter-spacing: 0.5px;
+        }
+
+        #process-btn:hover:not(:disabled) {
+            box-shadow: 0 4px 20px var(--accent-glow);
+            transform: translateY(-1px);
+        }
+
+        #process-btn:disabled {
+            background: var(--surface);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* --- Console --- */
+        #console-header {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #console-header .dot {
+            width: 8px;
+            height: 8px;
+            background: var(--console-text);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 0.4;
+            }
+
+            50% {
+                opacity: 1;
+            }
+        }
+
+        #console {
+            flex-grow: 1;
+            font-family: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+            color: var(--console-text);
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-size: 13px;
+            line-height: 1.7;
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: var(--radius);
+            border: 1px solid var(--border-color);
+        }
+
+        #console::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #console::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        #console::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        .log-entry {
+            margin-bottom: 3px;
+        }
+
+        .error {
+            color: var(--error);
+        }
+
+        .success {
+            color: var(--success);
+            font-weight: 600;
+        }
+
+        .info {
+            color: var(--accent);
+        }
+
+        .file-tag {
+            color: #ffa502;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="left-panel">
+        <div>
+            <h2>Document Type</h2>
+            <div class="dropdown-container" style="margin-top: 10px;">
+                <select id="doc-type-select" onchange="selectType(this.value)">
+                    <option value="" disabled selected>Select document type...</option>
+                    <option value="pcb-application">PCB Application</option>
+                    <option value="pcb-final">PCB Final</option>
+                    <option value="kpme-application">KPME Application</option>
+                    <option value="kpme-final">KPME Final</option>
+                    <option value="kpme-cert">KPME Certificate</option>
+                    <option value="labour">Labour</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="flex-grow: 1; display: flex; flex-direction: column;">
+            <h2>Upload PDFs</h2>
+            <div id="upload-area" onclick="document.getElementById('file-input').click()" style="margin-top: 10px;">
+                <div class="icon">📄</div>
+                <p>Drag & Drop PDFs here or Click to Select</p>
+                <p style="font-size: 12px;">(Multiple files supported)</p>
+                <input type="file" id="file-input" accept="application/pdf" multiple onchange="handleFileSelect(event)">
+                <div id="file-info"></div>
+            </div>
+        </div>
+
+        <button id="process-btn" onclick="processFiles()" disabled>Process Files</button>
+    </div>
+
+    <div id="right-panel">
+        <div id="console-header">
+            <div class="dot"></div>
+            Console Output
+        </div>
+        <div id="console"></div>
+    </div>
+
+    <script>
+        let selectedType = null;
+        let selectedFiles = [];
+
+        const uploadArea = document.getElementById('upload-area');
+
+        // Drag and Drop
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(e => {
+            uploadArea.addEventListener(e, ev => { ev.preventDefault(); ev.stopPropagation(); }, false);
+        });
+        ['dragenter', 'dragover'].forEach(e => {
+            uploadArea.addEventListener(e, () => uploadArea.classList.add('dragover'), false);
+        });
+        ['dragleave', 'drop'].forEach(e => {
+            uploadArea.addEventListener(e, () => uploadArea.classList.remove('dragover'), false);
+        });
+        uploadArea.addEventListener('drop', e => {
+            const files = Array.from(e.dataTransfer.files).filter(f => f.type === 'application/pdf');
+            if (files.length > 0) handleFiles(files);
+            else log("Error: Only PDF files are allowed.", "error");
+        }, false);
+
+        function handleFileSelect(event) {
+            const files = Array.from(event.target.files);
+            if (files.length > 0) handleFiles(files);
+        }
+
+        function handleFiles(files) {
+            selectedFiles = files;
+            const info = document.getElementById('file-info');
+            if (files.length === 1) {
+                info.textContent = files[0].name;
+            } else {
+                info.textContent = `${files.length} files selected`;
+            }
+            checkReady();
+            files.forEach(f => log(`File added: ${f.name}`, "file-tag"));
+        }
+
+        function selectType(type) {
+            if (!type) return;
+            selectedType = type;
+            checkReady();
+            const label = document.getElementById('doc-type-select').selectedOptions[0].text;
+            log(`Document type: ${label}`, "info");
+        }
+
+        function checkReady() {
+            document.getElementById('process-btn').disabled = !(selectedType && selectedFiles.length > 0);
+        }
+
+        function log(message, type = "") {
+            const consoleDiv = document.getElementById('console');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            const time = new Date().toLocaleTimeString();
+            entry.textContent = `[${time}] ${message}`;
+            consoleDiv.appendChild(entry);
+            consoleDiv.scrollTop = consoleDiv.scrollHeight;
+        }
+
+        async function processFiles() {
+            if (!selectedType || selectedFiles.length === 0) return;
+
+            const btn = document.getElementById('process-btn');
+            btn.disabled = true;
+
+            log(`\n━━━ Processing ${selectedFiles.length} file(s) as ${selectedType.toUpperCase()} ━━━`, "info");
+
+            const formData = new FormData();
+            selectedFiles.forEach(f => formData.append("files", f));
+
+            try {
+                log("Uploading files...");
+                const response = await fetch(`/process/${selectedType}`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.results) {
+                    data.results.forEach(r => {
+                        if (r.status === 'success') {
+                            log(`✓ ${r.file}: ${r.message}`, "success");
+                        } else {
+                            log(`✗ ${r.file}: ${r.message}`, "error");
+                        }
+                    });
+                    const successCount = data.results.filter(r => r.status === 'success').length;
+                    log(`\n━━━ Done: ${successCount}/${data.results.length} files processed successfully ━━━`, "info");
+                } else if (data.message) {
+                    log(data.message, response.ok ? "success" : "error");
+                }
+
+            } catch (error) {
+                log(`Network Error: ${error.message}`, "error");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        log("System initialized. Select document type and upload PDFs.");
+    </script>
+</body>
+
+</html>
